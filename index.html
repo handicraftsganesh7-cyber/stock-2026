@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ganesh Handicrafts - Photo to Excel Quotation App</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- ExcelJS for Real .xlsx Export with Embedded Images -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+    <!-- FileSaver.js for downloading the generated workbook -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f5f0;
+            color: #1f2937;
+        }
+        /* Crisp Excel-like Table Styling for Live Preview */
+        .excel-preview-table {
+            border-collapse: collapse;
+            width: 100%;
+            min-width: 980px;
+            background: #ffffff;
+        }
+        .excel-preview-table th,
+        .excel-preview-table td {
+            border: 1.5px solid #000000;
+            padding: 8px 6px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .excel-green-header {
+            background-color: #d4e8c4;
+            color: #000000;
+            font-weight: 700;
+            font-size: 12px;
+            letter-spacing: 0.02em;
+        }
+        .excel-orange-title {
+            color: #c55a11;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+        }
+        /* Print Styles */
+        @media print {
+            body {
+                background: #ffffff !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            .table-scroll-wrapper {
+                overflow: visible !important;
+            }
+            .excel-preview-table {
+                min-width: 100% !important;
+                font-size: 10px !important;
+            }
+        }
+        /* Smooth custom scrollbar */
+        .table-scroll-wrapper::-webkit-scrollbar {
+            height: 8px;
+        }
+        .table-scroll-wrapper::-webkit-scrollbar-track {
+            background: #e5e0d8;
+            border-radius: 4px;
+        }
+        .table-scroll-wrapper::-webkit-scrollbar-thumb {
+            background: #b08968;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="no-print bg-[#3e2723] text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-[#fff3e0] flex items-center justify-center shadow-inner overflow-hidden border border-[#d4a373]">
+                    <span class="font-extrabold text-[#c55a11] text-lg tracking-tighter">GH</span>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight tracking-wide text-[#ffedd5]">GANESH HANDICRAFTS</h1>
+                    <p class="text-[11px] text-[#d6ccc2]">Photo to Excel Quotation Maker</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="openSettingsModal()" class="flex items-center gap-1.5 bg-[#5d4037] hover:bg-[#6d4c41] text-white text-xs sm:text-sm font-medium px-3 py-2 rounded-lg transition cursor-pointer">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Company Info</span>
+                </button>
+                <button onclick="exportToExcel()" id="exportBtnTop" class="flex items-center gap-1.5 bg-[#2e7d32] hover:bg-[#1b5e20] text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg shadow transition cursor-pointer">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    <span>Export Excel</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-6">
+
+        <!-- Toast / Notification Banner -->
+        <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 bg-[#1f2937] text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-sm font-medium border border-gray-700">
+            <i id="toastIcon" data-lucide="check-circle" class="w-5 h-5 text-green-400"></i>
+            <span id="toastMsg">Done!</span>
+        </div>
+
+        <!-- Add / Edit Item Form Card -->
+        <section class="no-print bg-white rounded-2xl shadow-sm border border-[#e6dfd5] overflow-hidden">
+            <div class="bg-[#fdf8f3] border-b border-[#e6dfd5] px-4 sm:px-6 py-3.5 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="camera" class="w-5 h-5 text-[#c55a11]"></i>
+                    <h2 id="formHeading" class="font-bold text-[#3e2723] text-base">Add Product Item</h2>
+                </div>
+                <span id="itemCountBadge" class="bg-[#e8f5e9] text-[#2e7d32] text-xs font-bold px-2.5 py-1 rounded-full">1 Item in Sheet</span>
+            </div>
+
+            <form id="itemForm" class="p-4 sm:p-6 space-y-5" onsubmit="handleFormSubmit(event)">
+                <input type="hidden" id="editIndex" value="-1">
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <!-- Left: Camera / Photo Upload Box -->
+                    <div class="lg:col-span-4 flex flex-col">
+                        <label class="text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5">Product Photo</label>
+                        <div class="relative flex-1 min-h-[190px] border-2 border-dashed border-[#c8b6a6] rounded-xl bg-[#faf7f2] flex flex-col items-center justify-center p-3 text-center overflow-hidden hover:border-[#c55a11] transition">
+                            <img id="photoPreview" src="" alt="Preview" class="hidden max-h-[175px] w-auto object-contain rounded-lg mb-2">
+                            <div id="photoPlaceholder" class="flex flex-col items-center gap-2 py-2">
+                                <div class="w-12 h-12 rounded-full bg-[#fff3e0] flex items-center justify-center text-[#c55a11]">
+                                    <i data-lucide="camera" class="w-6 h-6"></i>
+                                </div>
+                                <p class="text-sm font-semibold text-gray-700">Click Photo or Upload</p>
+                                <p class="text-[11px] text-gray-500">Works directly with phone camera</p>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-center gap-2 mt-2 z-10">
+                                <!-- Direct Camera Trigger -->
+                                <label class="cursor-pointer inline-flex items-center gap-1.5 bg-[#c55a11] hover:bg-[#a6490d] text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-sm transition">
+                                    <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                                    <span>Camera</span>
+                                    <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)">
+                                </label>
+                                <!-- Gallery Trigger -->
+                                <label class="cursor-pointer inline-flex items-center gap-1.5 bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 text-xs font-semibold px-3 py-2 rounded-lg shadow-sm transition">
+                                    <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                                    <span>Gallery</span>
+                                    <input type="file" id="galleryInput" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                                </label>
+                                <button type="button" id="removePhotoBtn" onclick="clearPhoto()" class="hidden inline-flex items-center gap-1 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold px-2.5 py-2 rounded-lg transition cursor-pointer">
+                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Product Details & Dimensions -->
+                    <div class="lg:col-span-8 space-y-4">
+                        <!-- Row 1: Item Code, Description, Qty, USD -->
+                        <div class="grid grid-cols-2 sm:grid-cols-12 gap-3">
+                            <div class="col-span-1 sm:col-span-3">
+                                <label class="block text-xs font-semibold text-gray-600 mb-1">ITEM CODE *</label>
+                                <input type="text" id="itemCode" required placeholder="KGH-0002"
+                                    class="w-full px-3 py-2.5 text-sm font-semibold border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c55a11] focus:border-[#c55a11] outline-none uppercase">
+                            </div>
+                            <div class="col-span-1 sm:col-span-5">
+                                <label class="block text-xs font-semibold text-gray-600 mb-1">DESCRIPTION *</label>
+                                <input type="text" id="description" required placeholder="e.g. RUSTIC CONSOLE"
+                                    class="w-full px-3 py-2.5 text-sm font-semibold border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c55a11] focus:border-[#c55a11] outline-none uppercase">
+                            </div>
+                            <div class="col-span-1 sm:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-600 mb-1">QTY.</label>
+                                <input type="number" id="qty" min="0" step="1" placeholder="0" oninput="updateLiveCalc()"
+                                    class="w-full px-3 py-2.5 text-sm font-semibold border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c55a11] focus:border-[#c55a11] outline-none text-center">
+                            </div>
+                            <div class="col-span-1 sm:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-600 mb-1">USD ($)</label>
+                                <input type="number" id="usd" min="0" step="0.01" placeholder="0.00" oninput="updateLiveCalc()"
+                                    class="w-full px-3 py-2.5 text-sm font-semibold border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c55a11] focus:border-[#c55a11] outline-none text-center">
+                            </div>
+                        </div>
+
+                        <!-- Row 2: Product Size & Packing Size -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Size in CMS -->
+                            <div class="bg-[#faf7f2] p-3 rounded-xl border border-[#e6dfd5]">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs font-bold text-[#3e2723] uppercase tracking-wider">Size in CMS</span>
+                                    <span class="text-[10px] text-gray-500">Product Dimensions</span>
+                                </div>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-500 text-center mb-1">L</label>
+                                        <input type="number" id="sizeL" step="0.1" min="0" placeholder="120"
+                                            class="w-full px-2 py-2 text-sm font-semibold border border-gray-300 rounded-lg bg-white text-center focus:ring-2 focus:ring-[#c55a11] outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-500 text-center mb-1">W</label>
+                                        <input type="number" id="sizeW" step="0.1" min="0" placeholder="40"
+                                            class="w-full px-2 py-2 text-sm font-semibold border border-gray-300 rounded-lg bg-white text-center focus:ring-2 focus:ring-[#c55a11] outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-gray-500 text-center mb-1">H</label>
+                                        <input type="number" id="sizeH" step="0.1" min="0" placeholder="88"
+                                            class="w-full px-2 py-2 text-sm font-semibold border border-gray-300 rounded-lg bg-white text-center focus:ring-2 focus:ring-[#c55a11] outline-none">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Packing Size in CMS -->
+                            <div class="bg-[#f1f8e9] p-3 rounded-xl border border-[#c5e1a5]">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs font-bold text-[#2e7d32] uppercase tracking-wider">Packing Size in CMS</span>
+                                    <button type="button" onclick="autoFillPacking(8)" class="text-[11px] font-bold bg-[#2e7d32] hover:bg-[#1b5e20] text-white px-2 py-0.5 rounded-md transition cursor-pointer">
+                                        +8 cm Auto-Fill
+                                    </button>
+                                </div>
+                                <div class="grid grid-cols-3 gap-2">
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-[#33691e] text-center mb-1">L</label>
+                                        <input type="number" id="packL" step="0.1" min="0" placeholder="128" oninput="updateLiveCalc()"
+                                            class="w-full px-2 py-2 text-sm font-semibold border border-[#aed581] rounded-lg bg-white text-center focus:ring-2 focus:ring-[#2e7d32] outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-[#33691e] text-center mb-1">W</label>
+                                        <input type="number" id="packW" step="0.1" min="0" placeholder="48" oninput="updateLiveCalc()"
+                                            class="w-full px-2 py-2 text-sm font-semibold border border-[#aed581] rounded-lg bg-white text-center focus:ring-2 focus:ring-[#2e7d32] outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-[#33691e] text-center mb-1">H</label>
+                                        <input type="number" id="packH" step="0.1" min="0" placeholder="96" oninput="updateLiveCalc()"
+                                            class="w-full px-2 py-2 text-sm font-semibold border border-[#aed581] rounded-lg bg-white text-center focus:ring-2 focus:ring-[#2e7d32] outline-none">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Calculation Badges + Action Buttons -->
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+                            <div class="grid grid-cols-3 gap-2 flex-1">
+                                <div class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 text-center">
+                                    <div class="text-[10px] font-semibold text-gray-500 uppercase">CBM</div>
+                                    <div id="liveCbm" class="text-sm font-extrabold text-[#1f2937]">0.00</div>
+                                </div>
+                                <div class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 text-center">
+                                    <div class="text-[10px] font-semibold text-gray-500 uppercase">Total CBM</div>
+                                    <div id="liveTotalCbm" class="text-sm font-extrabold text-[#2e7d32]">0.00</div>
+                                </div>
+                                <div class="bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 text-center">
+                                    <div class="text-[10px] font-semibold text-gray-500 uppercase">Amount ($)</div>
+                                    <div id="liveAmount" class="text-sm font-extrabold text-[#c55a11]">0.00</div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="cancelEditBtn" onclick="resetForm()" class="hidden px-4 py-3 text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl transition cursor-pointer">
+                                    Cancel
+                                </button>
+                                <button type="submit" id="submitBtn" class="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[#c55a11] hover:bg-[#a6490d] text-white font-bold px-6 py-3 rounded-xl shadow-md transition cursor-pointer">
+                                    <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                                    <span id="submitBtnText">Add to Sheet</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <!-- Action Toolbar for Sheet -->
+        <div class="no-print flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <h2 class="font-bold text-[#3e2723] text-base sm:text-lg">Live Excel Sheet Preview</h2>
+                <span class="hidden sm:inline text-xs text-gray-500">(Scroll horizontally on small screens)</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button onclick="exportToExcel()" id="exportBtnMain" class="flex items-center gap-2 bg-[#2e7d32] hover:bg-[#1b5e20] text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-md transition cursor-pointer">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Export to Excel (.xlsx)</span>
+                </button>
+                <button onclick="window.print()" class="flex items-center gap-1.5 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 text-sm font-semibold px-3.5 py-2.5 rounded-xl shadow-sm transition cursor-pointer">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span>Print / PDF</span>
+                </button>
+                <button onclick="clearAllItems()" class="flex items-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-sm font-semibold px-3.5 py-2.5 rounded-xl transition cursor-pointer">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span>Clear All</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Live Formatted Quotation Table Container -->
+        <section class="print-container bg-white rounded-2xl shadow-sm border border-[#e6dfd5] p-3 sm:p-5">
+            <div class="table-scroll-wrapper overflow-x-auto">
+                <table class="excel-preview-table">
+                    <thead>
+                        <!-- Top Merged Company Header matching screenshot -->
+                        <tr>
+                            <td rowspan="4" class="w-[155px] p-2 bg-white">
+                                <div id="previewLogoContainer" class="flex items-center justify-center h-[115px] w-full overflow-hidden">
+                                    <!-- Default GH SVG Logo -->
+                                </div>
+                            </td>
+                            <td colspan="13" class="excel-orange-title text-2xl sm:text-3xl py-2.5 bg-white" id="previewCompanyName">
+                                GANESH HANDICRAFTS
+                            </td>
+                            <td rowspan="4" class="no-print w-[82px] bg-gray-50 text-xs font-bold text-gray-500">
+                                ACTIONS
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="13" class="font-bold text-xs sm:text-sm py-1.5 bg-white tracking-wide" id="previewAddress">
+                                17 , TANAWARA PHANTA SALAWAS ROAD JODHPUR, -342005
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="13" class="font-bold text-xs sm:text-sm py-1.5 bg-white tracking-wide" id="previewContact">
+                                CONTACT PERSON : MR. MAHESH ABANI M. + 91 9829063658
+                            </td>
+                        </tr>
+                        <!-- Sub-header grouping row -->
+                        <tr>
+                            <td colspan="3" class="bg-white py-1.5"></td>
+                            <td colspan="3" class="font-bold text-xs bg-white py-1.5">SIZE IN CMS</td>
+                            <td colspan="3" class="font-bold text-xs bg-white py-1.5">PACKING SIZE IN CMS</td>
+                            <td colspan="4" class="bg-white py-1.5"></td>
+                        </tr>
+                        <!-- Main Light Green Column Header Row -->
+                        <tr class="excel-green-header">
+                            <th class="w-[155px]">PHOTOS</th>
+                            <th class="w-[95px]">ITEM CODE</th>
+                            <th class="w-[165px]">DESCRIPTION</th>
+                            <th class="w-[62px]">QTY.</th>
+                            <th class="w-[52px]">L</th>
+                            <th class="w-[52px]">W</th>
+                            <th class="w-[52px]">H</th>
+                            <th class="w-[52px]">L</th>
+                            <th class="w-[52px]">W</th>
+                            <th class="w-[52px]">H</th>
+                            <th class="w-[68px]">CBM</th>
+                            <th class="w-[82px]">TOTAL CBM</th>
+                            <th class="w-[68px]">USD</th>
+                            <th class="w-[82px]">AMOUNT</th>
+                            <th class="no-print w-[82px] bg-gray-100 text-gray-600">EDIT/DEL</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sheetTableBody">
+                        <!-- Dynamically populated rows -->
+                    </tbody>
+                    <tfoot>
+                        <tr class="bg-[#f4f7f1] font-bold text-xs sm:text-sm">
+                            <td colspan="3" class="text-right pr-4">TOTAL</td>
+                            <td id="footTotalQty">0</td>
+                            <td colspan="6" class="bg-gray-50"></td>
+                            <td></td>
+                            <td id="footTotalCbm">0.00</td>
+                            <td></td>
+                            <td id="footTotalAmount">0.00</td>
+                            <td class="no-print bg-gray-50"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Loading Overlay for Excel Export -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 max-w-xs w-full text-center shadow-2xl space-y-3">
+            <div class="w-12 h-12 border-4 border-[#d4e8c4] border-t-[#2e7d32] rounded-full animate-spin mx-auto"></div>
+            <h3 class="font-bold text-gray-800">Generating Excel File...</h3>
+            <p class="text-xs text-gray-500">Embedding high-resolution photos, formulas & formatting.</p>
+        </div>
+    </div>
+
+    <!-- Company Info / Logo Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div class="bg-[#3e2723] text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-bold text-base">Company Header Details</h3>
+                <button onclick="closeSettingsModal()" class="text-gray-300 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">COMPANY NAME</label>
+                    <input type="text" id="setCompanyName" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c55a11] outline-none font-bold">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">ADDRESS</label>
+                    <input type="text" id="setAddress" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c55a11] outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">CONTACT DETAILS</label>
+                    <input type="text" id="setContact" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#c55a11] outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">CUSTOM LOGO IMAGE (Optional)</label>
+                    <div class="flex items-center gap-3">
+                        <label class="cursor-pointer bg-[#fdf8f3] border border-[#c8b6a6] hover:border-[#c55a11] px-3 py-2 rounded-lg text-xs font-semibold text-[#3e2723] transition">
+                            Upload Logo
+                            <input type="file" accept="image/*" class="hidden" onchange="handleLogoUpload(event)">
+                        </label>
+                        <button type="button" onclick="resetLogo()" class="text-xs text-red-600 hover:underline font-medium cursor-pointer">Reset Default Logo</button>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button onclick="closeSettingsModal()" class="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg cursor-pointer">Cancel</button>
+                    <button onclick="saveCompanySettings()" class="px-4 py-2 text-sm font-bold text-white bg-[#c55a11] hover:bg-[#a6490d] rounded-lg cursor-pointer">Save Changes</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Default GH SVG Logo (rendered to base64 canvas for Excel embedding as well)
+        const DEFAULT_LOGO_SVG = `
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 130" width="110" height="102">
+                <rect width="140" height="130" fill="#ffffff"/>
+                <text x="52" y="42" font-family="Georgia, serif" font-size="38" font-weight="bold" fill="#e65100">G</text>
+                <text x="74" y="42" font-family="Georgia, serif" font-size="32" font-weight="bold" fill="#f57c00">H</text>
+                <path d="M55,55 C45,65 40,85 52,102 C60,113 78,118 88,108 C96,100 94,85 84,82 C76,80 70,88 74,95 C77,99 83,97 82,92" fill="none" stroke="#1e3a8a" stroke-width="4.5" stroke-linecap="round"/>
+                <path d="M62,56 C78,52 98,64 102,84 C105,100 95,116 80,120" fill="none" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="88" cy="62" r="3" fill="#e65100"/>
+                <path d="M44,58 L56,52 L54,68 Z" fill="#1e3a8a"/>
+            </svg>
+        `;
+
+        // Sample wooden rustic console SVG placeholder image so the first row looks crisp immediately
+        const SAMPLE_CONSOLE_SVG = `
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 180" width="260" height="180">
+                <rect width="260" height="180" fill="#ffffff"/>
+                <!-- Main Body -->
+                <rect x="30" y="38" width="200" height="106" fill="#cbb696" stroke="#8d785a" stroke-width="2"/>
+                <!-- Top plank -->
+                <rect x="26" y="32" width="208" height="10" fill="#bca482" stroke="#8d785a" stroke-width="1.5"/>
+                <!-- Drawers -->
+                <rect x="40" y="48" width="85" height="24" fill="#d5c3a6" stroke="#8d785a" stroke-width="1.5"/>
+                <rect x="135" y="48" width="85" height="24" fill="#d5c3a6" stroke="#8d785a" stroke-width="1.5"/>
+                <!-- Drawer Knobs -->
+                <circle cx="82" cy="60" r="3.5" fill="#4a3c2a"/>
+                <circle cx="177" cy="60" r="3.5" fill="#4a3c2a"/>
+                <!-- Cabinet Doors -->
+                <rect x="40" y="80" width="85" height="54" fill="#d5c3a6" stroke="#8d785a" stroke-width="1.5"/>
+                <rect x="48" y="88" width="69" height="38" fill="#cbb696" stroke="#8d785a" stroke-width="1"/>
+                <rect x="135" y="80" width="85" height="54" fill="#d5c3a6" stroke="#8d785a" stroke-width="1.5"/>
+                <rect x="143" y="88" width="69" height="38" fill="#cbb696" stroke="#8d785a" stroke-width="1"/>
+                <!-- Door Knobs -->
+                <circle cx="118" cy="107" r="2.8" fill="#4a3c2a"/>
+                <circle cx="142" cy="107" r="2.8" fill="#4a3c2a"/>
+                <!-- Legs -->
+                <rect x="30" y="144" width="12" height="16" fill="#bca482" stroke="#8d785a" stroke-width="1.5"/>
+                <rect x="218" y="144" width="12" height="16" fill="#bca482" stroke="#8d785a" stroke-width="1.5"/>
+            </svg>
+        `;
+
+        // State Management
+        let currentPhotoDataUrl = '';
+        let companyInfo = {
+            name: 'GANESH HANDICRAFTS',
+            address: '17 , TANAWARA PHANTA SALAWAS ROAD JODHPUR, -342005',
+            contact: 'CONTACT PERSON : MR. MAHESH ABANI M. + 91 9829063658',
+            logoDataUrl: '' // If empty, uses default SVG
+        };
+        let items = [];
+
+        // Initialize app
+        window.onload = function () {
+            lucide.createIcons();
+            loadFromStorage();
+            renderCompanyHeader();
+            renderTable();
+            suggestNextItemCode();
+        };
+
+        // Load saved data from localStorage
+        function loadFromStorage() {
+            try {
+                const savedInfo = localStorage.getItem('gh_company_info');
+                if (savedInfo) companyInfo = JSON.parse(savedInfo);
+
+                const savedItems = localStorage.getItem('gh_quotation_items');
+                if (savedItems) {
+                    items = JSON.parse(savedItems);
+                } else {
+                    // Pre-load the exact sample item from user's attached sheet
+                    items = [{
+                        id: Date.now(),
+                        photo: 'data:image/svg+xml;base64,' + btoa(SAMPLE_CONSOLE_SVG),
+                        isSampleSvg: true,
+                        itemCode: 'KGH-0001',
+                        description: 'RUSTIC CONSOLE',
+                        qty: '',
+                        sizeL: 120,
+                        sizeW: 40,
+                        sizeH: 88,
+                        packL: 128,
+                        packW: 48,
+                        packH: 96,
+                        usd: ''
+                    }];
+                    saveItemsToStorage();
+                }
+            } catch (err) {
+                console.error('Storage error:', err);
+            }
+        }
+
+        function saveItemsToStorage() {
+            try {
+                localStorage.setItem('gh_quotation_items', JSON.stringify(items));
+            } catch (err) {
+                showToast('Storage full! Try removing older photos or export now.', 'error');
+            }
+        }
+
+        // Convert any SVG/dataUrl to PNG Base64 (required by ExcelJS for crisp image embedding)
+        function convertImageToPngBase64(src, maxDim = 500) {
+            return new Promise((resolve) => {
+                if (!src) return resolve(null);
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = function () {
+                    const canvas = document.createElement('canvas');
+                    let width = img.width || 300;
+                    let height = img.height || 200;
+                    if (width > maxDim || height > maxDim) {
+                        if (width > height) {
+                            height = Math.round((height * maxDim) / width);
+                            width = maxDim;
+                        } else {
+                            width = Math.round((width * maxDim) / height);
+                            height = maxDim;
+                        }
+                    }
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, width, height);
+                    ctx.drawImage(img, 0, 0, width, height);
+                    resolve(canvas.toDataURL('image/png'));
+                };
+                img.onerror = function () {
+                    resolve(null);
+                };
+                img.src = src;
+            });
+        }
+
+        // Toast Notification
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toastMsg');
+            const iconEl = document.getElementById('toastIcon');
+            msgEl.textContent = message;
+            iconEl.setAttribute('data-lucide', type === 'error' ? 'alert-circle' : 'check-circle');
+            iconEl.className = type === 'error' ? 'w-5 h-5 text-red-400' : 'w-5 h-5 text-green-400';
+            lucide.createIcons();
+            toast.classList.remove('hidden');
+            clearTimeout(window.toastTimeout);
+            window.toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3200);
+        }
+
+        // Auto-suggest next item code like KGH-0002
+        function suggestNextItemCode() {
+            const editIdx = parseInt(document.getElementById('editIndex').value);
+            if (editIdx !== -1) return;
+            let maxNum = 0;
+            items.forEach(item => {
+                const match = (item.itemCode || '').match(/(\d+)$/);
+                if (match) {
+                    const num = parseInt(match[1], 10);
+                    if (num > maxNum) maxNum = num;
+                }
+            });
+            const nextNum = String(maxNum + 1).padStart(4, '0');
+            document.getElementById('itemCode').value = `KGH-${nextNum}`;
+        }
+
+        // Handle Camera / Gallery image selection with client-side compression
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                // Compress image for fast mobile storage and neat Excel file size
+                const img = new Image();
+                img.onload = function () {
+                    const canvas = document.createElement('canvas');
+                    const maxSize = 600;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxSize || h > maxSize) {
+                        if (w > h) {
+                            h = Math.round((h * maxSize) / w);
+                            w = maxSize;
+                        } else {
+                            w = Math.round((w * maxSize) / h);
+                            h = maxSize;
+                        }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.drawImage(img, 0, 0, w, h);
+                    currentPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                    showPhotoPreview(currentPhotoDataUrl);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function showPhotoPreview(src) {
+            const preview = document.getElementById('photoPreview');
+            const placeholder = document.getElementById('photoPlaceholder');
+            const removeBtn = document.getElementById('removePhotoBtn');
+            if (src) {
+                preview.src = src;
+                preview.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+                removeBtn.classList.remove('hidden');
+            } else {
+                preview.src = '';
+                preview.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+                removeBtn.classList.add('hidden');
+            }
+        }
+
+        function clearPhoto() {
+            currentPhotoDataUrl = '';
+            document.getElementById('cameraInput').value = '';
+            document.getElementById('galleryInput').value = '';
+            showPhotoPreview('');
+        }
+
+        // +8 cm Auto-Fill for Packing Size
+        function autoFillPacking(addCm = 8) {
+            const sL = parseFloat(document.getElementById('sizeL').value);
+            const sW = parseFloat(document.getElementById('sizeW').value);
+            const sH = parseFloat(document.getElementById('sizeH').value);
+            if (!isNaN(sL)) document.getElementById('packL').value = sL + addCm;
+            if (!isNaN(sW)) document.getElementById('packW').value = sW + addCm;
+            if (!isNaN(sH)) document.getElementById('packH').value = sH + addCm;
+            updateLiveCalc();
+            showToast(`Added +${addCm} cm to packing size!`);
+        }
+
+        // Calculate CBM, Total CBM, Amount
+        function calculateMetrics(item) {
+            const pL = parseFloat(item.packL) || 0;
+            const pW = parseFloat(item.packW) || 0;
+            const pH = parseFloat(item.packH) || 0;
+            const qty = parseFloat(item.qty) || 0;
+            const usd = parseFloat(item.usd) || 0;
+
+            const cbm = (pL * pW * pH) / 1000000;
+            const totalCbm = cbm * qty;
+            const amount = qty * usd;
+
+            return { cbm, totalCbm, amount };
+        }
+
+        // Update live calculation badges inside form
+        function updateLiveCalc() {
+            const temp = {
+                packL: document.getElementById('packL').value,
+                packW: document.getElementById('packW').value,
+                packH: document.getElementById('packH').value,
+                qty: document.getElementById('qty').value,
+                usd: document.getElementById('usd').value
+            };
+            const { cbm, totalCbm, amount } = calculateMetrics(temp);
+            document.getElementById('liveCbm').textContent = cbm.toFixed(2);
+            document.getElementById('liveTotalCbm').textContent = totalCbm.toFixed(2);
+            document.getElementById('liveAmount').textContent = amount.toFixed(2);
+        }
+
+        // Add or Update Item
+        function handleFormSubmit(event) {
+            event.preventDefault();
+            const editIdx = parseInt(document.getElementById('editIndex').value);
+            const newItem = {
+                id: editIdx !== -1 ? items[editIdx].id : Date.now(),
+                photo: currentPhotoDataUrl,
+                itemCode: document.getElementById('itemCode').value.trim().toUpperCase(),
+                description: document.getElementById('description').value.trim().toUpperCase(),
+                qty: document.getElementById('qty').value,
+                sizeL: document.getElementById('sizeL').value,
+                sizeW: document.getElementById('sizeW').value,
+                sizeH: document.getElementById('sizeH').value,
+                packL: document.getElementById('packL').value,
+                packW: document.getElementById('packW').value,
+                packH: document.getElementById('packH').value,
+                usd: document.getElementById('usd').value
+            };
+
+            if (editIdx !== -1) {
+                items[editIdx] = newItem;
+                showToast(`Updated ${newItem.itemCode}!`);
+            } else {
+                items.push(newItem);
+                showToast(`Added ${newItem.itemCode} to sheet!`);
+            }
+
+            saveItemsToStorage();
+            renderTable();
+            resetForm();
+        }
+
+        function resetForm() {
+            document.getElementById('itemForm').reset();
+            document.getElementById('editIndex').value = '-1';
+            document.getElementById('formHeading').textContent = 'Add Product Item';
+            document.getElementById('submitBtnText').textContent = 'Add to Sheet';
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+            clearPhoto();
+            updateLiveCalc();
+            suggestNextItemCode();
+        }
+
+        function editItem(index) {
+            const item = items[index];
+            if (!item) return;
+            document.getElementById('editIndex').value = index;
+            document.getElementById('itemCode').value = item.itemCode || '';
+            document.getElementById('description').value = item.description || '';
+            document.getElementById('qty').value = item.qty ?? '';
+            document.getElementById('sizeL').value = item.sizeL ?? '';
+            document.getElementById('sizeW').value = item.sizeW ?? '';
+            document.getElementById('sizeH').value = item.sizeH ?? '';
+            document.getElementById('packL').value = item.packL ?? '';
+            document.getElementById('packW').value = item.packW ?? '';
+            document.getElementById('packH').value = item.packH ?? '';
+            document.getElementById('usd').value = item.usd ?? '';
+            currentPhotoDataUrl = item.photo || '';
+            showPhotoPreview(currentPhotoDataUrl);
+            updateLiveCalc();
+
+            document.getElementById('formHeading').textContent = `Editing ${item.itemCode}`;
+            document.getElementById('submitBtnText').textContent = 'Update Item';
+            document.getElementById('cancelEditBtn').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function deleteItem(index) {
+            const removed = items.splice(index, 1)[0];
+            saveItemsToStorage();
+            renderTable();
+            suggestNextItemCode();
+            showToast(`Removed ${removed.itemCode}`);
+        }
+
+        function clearAllItems() {
+            if (items.length === 0) return;
+            items = [];
+            saveItemsToStorage();
+            renderTable();
+            suggestNextItemCode();
+            showToast('Cleared all items from sheet.');
+        }
+
+        // Render Live Table Preview
+        function renderTable() {
+            const tbody = document.getElementById('sheetTableBody');
+            const badge = document.getElementById('itemCountBadge');
+            badge.textContent = `${items.length} ${items.length === 1 ? 'Item' : 'Items'} in Sheet`;
+
+            if (items.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="15" class="py-10 text-center text-gray-400 font-medium text-sm">
+                            No items added yet. Use the form above to take a photo and add your first product.
+                        </td>
+                    </tr>
+                `;
+                document.getElementById('footTotalQty').textContent = '0';
+                document.getElementById('footTotalCbm').textContent = '0.00';
+                document.getElementById('footTotalAmount').textContent = '0.00';
+                return;
+            }
+
+            let sumQty = 0;
+            let sumCbm = 0;
+            let sumAmount = 0;
+
+            tbody.innerHTML = items.map((item, idx) => {
+                const { cbm, totalCbm, amount } = calculateMetrics(item);
+                const qtyVal = parseFloat(item.qty) || 0;
+                sumQty += qtyVal;
+                sumCbm += totalCbm;
+                sumAmount += amount;
+
+                const imgHtml = item.photo
+                    ? `<img src="${item.photo}" alt="${item.itemCode}" class="max-h-[90px] max-w-[130px] mx-auto object-contain rounded">`
+                    : `<span class="text-[11px] text-gray-400 italic">No Photo</span>`;
+
+                return `
+                    <tr class="hover:bg-[#fdfaf5] transition text-xs sm:text-sm font-bold text-black">
+                        <td class="h-[105px] p-1.5">${imgHtml}</td>
+                        <td>${item.itemCode || ''}</td>
+                        <td>${item.description || ''}</td>
+                        <td>${item.qty === '' || item.qty === undefined ? '' : item.qty}</td>
+                        <td>${item.sizeL ?? ''}</td>
+                        <td>${item.sizeW ?? ''}</td>
+                        <td>${item.sizeH ?? ''}</td>
+                        <td>${item.packL ?? ''}</td>
+                        <td>${item.packW ?? ''}</td>
+                        <td>${item.packH ?? ''}</td>
+                        <td>${cbm.toFixed(2)}</td>
+                        <td>${totalCbm.toFixed(2)}</td>
+                        <td>${item.usd === '' || item.usd === undefined ? '' : Number(item.usd).toFixed(2)}</td>
+                        <td>${amount.toFixed(2)}</td>
+                        <td class="no-print bg-gray-50">
+                            <div class="flex flex-col items-center justify-center gap-1.5">
+                                <button onclick="editItem(${idx})" title="Edit" class="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-md transition cursor-pointer">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button onclick="deleteItem(${idx})" title="Delete" class="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-md transition cursor-pointer">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('footTotalQty').textContent = sumQty;
+            document.getElementById('footTotalCbm').textContent = sumCbm.toFixed(2);
+            document.getElementById('footTotalAmount').textContent = sumAmount.toFixed(2);
+            lucide.createIcons();
+        }
+
+        // Company Settings Header Rendering
+        function renderCompanyHeader() {
+            document.getElementById('previewCompanyName').textContent = companyInfo.name;
+            document.getElementById('previewAddress').textContent = companyInfo.address;
+            document.getElementById('previewContact').textContent = companyInfo.contact;
+            const logoBox = document.getElementById('previewLogoContainer');
+            if (companyInfo.logoDataUrl) {
+                logoBox.innerHTML = `<img src="${companyInfo.logoDataUrl}" alt="Logo" class="max-h-[105px] max-w-[135px] object-contain">`;
+            } else {
+                logoBox.innerHTML = DEFAULT_LOGO_SVG;
+            }
+        }
+
+        function openSettingsModal() {
+            document.getElementById('setCompanyName').value = companyInfo.name;
+            document.getElementById('setAddress').value = companyInfo.address;
+            document.getElementById('setContact').value = companyInfo.contact;
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function handleLogoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                companyInfo.logoDataUrl = e.target.result;
+                renderCompanyHeader();
+                showToast('Custom logo preview updated!');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetLogo() {
+            companyInfo.logoDataUrl = '';
+            renderCompanyHeader();
+            showToast('Logo reset to default.');
+        }
+
+        function saveCompanySettings() {
+            companyInfo.name = document.getElementById('setCompanyName').value.trim() || 'GANESH HANDICRAFTS';
+            companyInfo.address = document.getElementById('setAddress').value.trim();
+            companyInfo.contact = document.getElementById('setContact').value.trim();
+            localStorage.setItem('gh_company_info', JSON.stringify(companyInfo));
+            renderCompanyHeader();
+            closeSettingsModal();
+            showToast('Company details saved!');
+        }
+
+        // REAL EXCEL (.XLSX) EXPORT USING EXCELJS WITH EMBEDDED PHOTOS & FORMULAS
+        async function exportToExcel() {
+            if (items.length === 0) {
+                showToast('Please add at least one item before exporting.', 'error');
+                return;
+            }
+
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.classList.remove('hidden');
+
+            try {
+                const workbook = new ExcelJS.Workbook();
+                workbook.creator = companyInfo.name;
+                workbook.created = new Date();
+
+                const worksheet = workbook.addWorksheet('Quotation', {
+                    views: [{ showGridLines: true }]
+                });
+
+                // Define column widths matching the catalog layout
+                worksheet.columns = [
+                    { key: 'photo', width: 24 },     // A: PHOTOS
+                    { key: 'code', width: 14 },      // B: ITEM CODE
+                    { key: 'desc', width: 26 },      // C: DESCRIPTION
+                    { key: 'qty', width: 9 },        // D: QTY.
+                    { key: 'sL', width: 8 },         // E: L
+                    { key: 'sW', width: 8 },         // F: W
+                    { key: 'sH', width: 8 },         // G: H
+                    { key: 'pL', width: 8 },         // H: L
+                    { key: 'pW', width: 8 },         // I: W
+                    { key: 'pH', width: 8 },         // J: H
+                    { key: 'cbm', width: 11 },       // K: CBM
+                    { key: 'totalCbm', width: 13 },  // L: TOTAL CBM
+                    { key: 'usd', width: 11 },       // M: USD
+                    { key: 'amount', width: 13 }     // N: AMOUNT
+                ];
+
+                const thinBorder = {
+                    top: { style: 'thin', color: { argb: 'FF000000' } },
+                    left: { style: 'thin', color: { argb: 'FF000000' } },
+                    bottom: { style: 'thin', color: { argb: 'FF000000' } },
+                    right: { style: 'thin', color: { argb: 'FF000000' } }
+                };
+
+                // Row 1 to 4: Company Header Block
+                worksheet.mergeCells('A1:A4');
+                worksheet.mergeCells('B1:N1');
+                worksheet.mergeCells('B2:N2');
+                worksheet.mergeCells('B3:N3');
+                worksheet.mergeCells('B4:D4');
+                worksheet.mergeCells('E4:G4');
+                worksheet.mergeCells('H4:J4');
+                worksheet.mergeCells('K4:N4');
+
+                worksheet.getRow(1).height = 36;
+                worksheet.getRow(2).height = 24;
+                worksheet.getRow(3).height = 24;
+                worksheet.getRow(4).height = 24;
+                worksheet.getRow(5).height = 30;
+
+                // Title styling (Orange Bold)
+                const titleCell = worksheet.getCell('B1');
+                titleCell.value = companyInfo.name;
+                titleCell.font = { name: 'Calibri', size: 22, bold: true, color: { argb: 'FFC55A11' } };
+                titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+                // Address styling
+                const addrCell = worksheet.getCell('B2');
+                addrCell.value = companyInfo.address;
+                addrCell.font = { name: 'Calibri', size: 11, bold: true };
+                addrCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+                // Contact styling
+                const contactCell = worksheet.getCell('B3');
+                contactCell.value = companyInfo.contact;
+                contactCell.font = { name: 'Calibri', size: 11, bold: true };
+                contactCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+                // Sub-headers
+                const sizeGroupCell = worksheet.getCell('E4');
+                sizeGroupCell.value = 'SIZE IN CMS';
+                sizeGroupCell.font = { name: 'Calibri', size: 10, bold: true };
+                sizeGroupCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+                const packGroupCell = worksheet.getCell('H4');
+                packGroupCell.value = 'PACKING SIZE IN CMS';
+                packGroupCell.font = { name: 'Calibri', size: 10, bold: true };
+                packGroupCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+                // Apply borders to rows 1-4
+                for (let r = 1; r <= 4; r++) {
+                    for (let c = 1; c <= 14; c++) {
+                        worksheet.getRow(r).getCell(c).border = thinBorder;
+                    }
+                }
+
+                // Embed Logo in A1:A4
+                const logoSource = companyInfo.logoDataUrl || ('data:image/svg+xml;base64,' + btoa(DEFAULT_LOGO_SVG));
+                const logoPng = await convertImageToPngBase64(logoSource, 260);
+                if (logoPng) {
+                    const logoId = workbook.addImage({
+                        base64: logoPng,
+                        extension: 'png'
+                    });
+                    worksheet.addImage(logoId, {
+                        tl: { col: 0.25, row: 0.18 },
+                        ext: { width: 118, height: 105 }
+                    });
+                }
+
+                // Row 5: Green Column Header Row
+                const headers = [
+                    'PHOTOS', 'ITEM CODE', 'DESCRIPTION', 'QTY.',
+                    'L', 'W', 'H', 'L', 'W', 'H',
+                    'CBM', 'TOTAL CBM', 'USD', 'AMOUNT'
+                ];
+                const headerRow = worksheet.getRow(5);
+                headers.forEach((h, i) => {
+                    const cell = headerRow.getCell(i + 1);
+                    cell.value = h;
+                    cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF000000' } };
+                    cell.fill = {
+                        type: 'pattern',
+                        pattern: 'solid',
+                        fgColor: { argb: 'FFD4E8C4' }
+                    };
+                    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                    cell.border = thinBorder;
+                });
+
+                // Data Rows
+                let currentRowIdx = 6;
+                for (let i = 0; i < items.length; i++) {
+                    const item = items[i];
+                    const row = worksheet.getRow(currentRowIdx);
+                    row.height = 95; // Spacious row height for product photo
+
+                    const { cbm, totalCbm, amount } = calculateMetrics(item);
+
+                    row.getCell(1).value = ''; // Image goes here
+                    row.getCell(2).value = item.itemCode || '';
+                    row.getCell(3).value = item.description || '';
+                    row.getCell(4).value = item.qty === '' ? null : Number(item.qty);
+                    row.getCell(5).value = item.sizeL === '' ? null : Number(item.sizeL);
+                    row.getCell(6).value = item.sizeW === '' ? null : Number(item.sizeW);
+                    row.getCell(7).value = item.sizeH === '' ? null : Number(item.sizeH);
+                    row.getCell(8).value = item.packL === '' ? null : Number(item.packL);
+                    row.getCell(9).value = item.packW === '' ? null : Number(item.packW);
+                    row.getCell(10).value = item.packH === '' ? null : Number(item.packH);
+
+                    // Real Excel Formulas with cached calculated result
+                    row.getCell(11).value = {
+                        formula: `ROUND((H${currentRowIdx}*I${currentRowIdx}*J${currentRowIdx})/1000000, 2)`,
+                        result: Number(cbm.toFixed(2))
+                    };
+                    row.getCell(11).numFmt = '0.00';
+
+                    row.getCell(12).value = {
+                        formula: `ROUND(K${currentRowIdx}*IF(D${currentRowIdx}="",0,D${currentRowIdx}), 2)`,
+                        result: Number(totalCbm.toFixed(2))
+                    };
+                    row.getCell(12).numFmt = '0.00';
+
+                    row.getCell(13).value = item.usd === '' ? null : Number(item.usd);
+                    row.getCell(13).numFmt = '0.00';
+
+                    row.getCell(14).value = {
+                        formula: `ROUND(IF(D${currentRowIdx}="",0,D${currentRowIdx})*IF(M${currentRowIdx}="",0,M${currentRowIdx}), 2)`,
+                        result: Number(amount.toFixed(2))
+                    };
+                    row.getCell(14).numFmt = '0.00';
+
+                    // Apply styling & borders to every cell in row
+                    for (let c = 1; c <= 14; c++) {
+                        const cell = row.getCell(c);
+                        cell.font = { name: 'Calibri', size: 11, bold: true };
+                        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                        cell.border = thinBorder;
+                    }
+
+                    // Embed Product Photo into column A of this row
+                    if (item.photo) {
+                        const pngBase64 = await convertImageToPngBase64(item.photo, 400);
+                        if (pngBase64) {
+                            const imageId = workbook.addImage({
+                                base64: pngBase64,
+                                extension: 'png'
+                            });
+                            worksheet.addImage(imageId, {
+                                tl: { col: 0.15, row: currentRowIdx - 1 + 0.12 },
+                                ext: { width: 140, height: 105 }
+                            });
+                        }
+                    }
+
+                    currentRowIdx++;
+                }
+
+                // Footer Total Row
+                const lastDataRow = currentRowIdx - 1;
+                const totalRow = worksheet.getRow(currentRowIdx);
+                totalRow.height = 28;
+                worksheet.mergeCells(`A${currentRowIdx}:C${currentRowIdx}`);
+                worksheet.getCell(`A${currentRowIdx}`).value = 'TOTAL';
+                worksheet.getCell(`D${currentRowIdx}`).value = { formula: `SUM(D6:D${lastDataRow})` };
+                worksheet.getCell(`L${currentRowIdx}`).value = { formula: `SUM(L6:L${lastDataRow})` };
+                worksheet.getCell(`L${currentRowIdx}`).numFmt = '0.00';
+                worksheet.getCell(`N${currentRowIdx}`).value = { formula: `SUM(N6:N${lastDataRow})` };
+                worksheet.getCell(`N${currentRowIdx}`).numFmt = '0.00';
+
+                for (let c = 1; c <= 14; c++) {
+                    const cell = totalRow.getCell(c);
+                    cell.font = { name: 'Calibri', size: 11, bold: true };
+                    cell.fill = {
+                        type: 'pattern',
+                        pattern: 'solid',
+                        fgColor: { argb: 'FFF4F7F1' }
+                    };
+                    cell.alignment = {
+                        vertical: 'middle',
+                        horizontal: c <= 3 ? 'right' : 'center'
+                    };
+                    cell.border = thinBorder;
+                }
+
+                // Download File
+                const buffer = await workbook.xlsx.writeBuffer();
+                const dateStr = new Date().toISOString().slice(0, 10);
+                const filename = `Ganesh_Handicrafts_Quotation_${dateStr}.xlsx`;
+                saveAs(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename);
+                showToast('Excel file downloaded successfully!');
+            } catch (err) {
+                console.error('Excel export failed:', err);
+                showToast('Failed to export Excel. Please try again.', 'error');
+            } finally {
+                overlay.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
